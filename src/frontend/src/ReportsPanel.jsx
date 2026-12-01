@@ -6,7 +6,7 @@
  *   OF THE PROGRAM CONSTITUTES RECIPIENT'S ACCEPTANCE OF THIS AGREEMENT.
  */
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Save, Trash2 } from "lucide-react";
 import { Button } from "./components/ui/button";
 import { Input } from "./components/ui/input";
@@ -33,17 +33,29 @@ export default function ReportsPanel({ api }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const requestRef = useRef(0);
 
-  const load = useCallback(
-    () =>
-      api("/report-plugins")
-        .then(setOverview)
-        .catch((e) => setError(e.message)),
-    [api],
-  );
+  const load = useCallback(() => {
+    const requestId = ++requestRef.current;
+    setError("");
+    return api("/report-plugins")
+      .then((data) => {
+        if (requestId === requestRef.current) {
+          setOverview(data);
+        }
+      })
+      .catch((e) => {
+        if (requestId === requestRef.current) {
+          setError(e.message);
+        }
+      });
+  }, [api]);
 
   useEffect(() => {
     load();
+    return () => {
+      requestRef.current += 1;
+    };
   }, [load]);
 
   function change(key, value) {

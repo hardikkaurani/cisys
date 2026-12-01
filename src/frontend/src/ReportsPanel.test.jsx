@@ -8,6 +8,7 @@
 
 import React from "react";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -104,5 +105,40 @@ describe("ReportsPanel", () => {
         "Not an installed report type class",
       ),
     );
+  });
+
+  it("ignores a stale report plugins response when api changes", async () => {
+    let resolveSlow;
+    const slowPromise = new Promise((resolve) => {
+      resolveSlow = resolve;
+    });
+    const slowApi = vi.fn().mockReturnValue(slowPromise);
+    const freshOverview = {
+      ...OVERVIEW,
+      plugins: [
+        {
+          type: "junit",
+          className: "ai.mnemosyne.cisys.ListReport",
+          variables: "",
+        },
+      ],
+    };
+    const fastApi = vi.fn().mockResolvedValue(freshOverview);
+
+    const { rerender } = render(<ReportsPanel api={slowApi} />);
+    await waitFor(() =>
+      expect(slowApi).toHaveBeenCalledWith("/report-plugins"),
+    );
+
+    rerender(<ReportsPanel api={fastApi} />);
+    expect(await screen.findByText("junit")).toBeTruthy();
+
+    await act(async () => {
+      resolveSlow(OVERVIEW);
+      await slowPromise;
+    });
+
+    expect(screen.getByText("junit")).toBeTruthy();
+    expect(screen.queryByText("orangu")).toBeNull();
   });
 });
