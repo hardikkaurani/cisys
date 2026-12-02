@@ -8,6 +8,7 @@
 
 import React from "react";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -75,5 +76,31 @@ describe("PullRequestPanel", () => {
         "Only admins may change this setting",
       ),
     );
+  });
+
+  it("ignores a stale pull request settings response when api changes", async () => {
+    let resolveSlow;
+    const slowPromise = new Promise((resolve) => {
+      resolveSlow = resolve;
+    });
+    const slowApi = vi.fn().mockReturnValue(slowPromise);
+    const fastApi = vi.fn().mockResolvedValue({ enabled: true });
+
+    const { rerender } = render(<PullRequestPanel api={slowApi} />);
+    await waitFor(() =>
+      expect(slowApi).toHaveBeenCalledWith("/settings/pull-requests"),
+    );
+
+    rerender(<PullRequestPanel api={fastApi} />);
+    await waitFor(() =>
+      expect(screen.getByLabelText("Pull request builds").checked).toBe(true),
+    );
+
+    await act(async () => {
+      resolveSlow({ enabled: false });
+      await slowPromise;
+    });
+
+    expect(screen.getByLabelText("Pull request builds").checked).toBe(true);
   });
 });
