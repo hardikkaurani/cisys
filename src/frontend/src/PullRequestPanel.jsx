@@ -23,9 +23,22 @@ export default function PullRequestPanel({ api }) {
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
+    let live = true;
+    setError("");
     api("/settings/pull-requests")
-      .then(setDraft)
-      .catch((e) => setError(e.message));
+      .then((data) => {
+        if (live) {
+          setDraft(data);
+        }
+      })
+      .catch((e) => {
+        if (live) {
+          setError(e.message);
+        }
+      });
+    return () => {
+      live = false;
+    };
   }, [api]);
 
   async function submit(e) {
